@@ -1,0 +1,22 @@
+{
+  "name": "seguimiento_estudiantes_web",
+  "version": "1.0.0",
+  "description": "Plataforma web para seguimiento comparativo de commits y avances en repositorios de estudiantes de GitHub, lista para desplegar en Render.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.8",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "pg": "^8.14.1"
+  }
+}

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Seguimiento de Proyectos Estudiantiles</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">GT</div>
+          <div>
+            <h1 id="siteTitle">Seguimiento de Proyectos Estudiantiles</h1>
+            <small id="lastUpdatedLabel">Comparativa de avances y commits en tiempo real</small>
+          </div>
+        </div>
+        <nav class="topbar-actions" aria-label="Navegación principal">
+          <button type="button" id="refreshBtn">Actualizar vista</button>
+          <a href="/admin" class="btn btn-primary">Panel Docente</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="kpi-grid" aria-label="Resumen general de la clase">
+        <article class="card">
+          <div class="kpi-label">Grupos en seguimiento</div>
+          <div class="kpi-value" id="kpiGroups">0</div>
+          <div class="kpi-sub" id="kpiActiveSub">0 activos recientemente</div>
+        </article>
+        <article class="card">
+          <div class="kpi-label">Total de commits</div>
+          <div class="kpi-value" id="kpiTotalCommits">0</div>
+          <div class="kpi-sub" id="kpiAvgCommits">Promedio: 0 por grupo</div>
+        </article>
+        <article class="card">
+          <div class="kpi-label">Commits últimos 7 días</div>
+          <div class="kpi-value" id="kpiWeekCommits">0</div>
+          <div class="kpi-sub">Ritmo semanal de toda la clase</div>
+        </article>
+        <article class="card">
+          <div class="kpi-label">Avance promedio a meta</div>
+          <div class="kpi-value" id="kpiAvgProgress">0%</div>
+          <div class="kpi-sub" id="kpiInactiveSub">0 grupos sin actividad &gt;7d</div>
+        </article>
+      </section>
+
+      <section class="charts-grid" aria-label="Gráficas comparativas de progreso">
+        <article class="card chart-card">
+          <h2>Comparativa de commits por grupo</h2>
+          <div class="chart-box">
+            <canvas id="commitsBarChart" aria-label="Gráfica de barras comparando commits totales y semanales por grupo"></canvas>
+          </div>
+        </article>
+        <article class="card chart-card">
+          <h2>Evolución semanal (últimas 8 semanas)</h2>
+          <div class="chart-box">
+            <canvas id="weeklyLineChart" aria-label="Gráfica de líneas comparando commits semanales entre grupos"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <section aria-label="Ranking comparativo de grupos">
+        <div class="toolbar">
+          <div class="toolbar-filters">
+            <input
+              type="search"
+              id="searchInput"
+              placeholder="Buscar grupo, repositorio o integrante..."
+              aria-label="Buscar grupo o repositorio"
+            />
+            <select id="courseFilter" aria-label="Filtrar por curso">
+              <option value="">Todos los cursos</option>
+            </select>
+          </div>
+          <span class="group-sub" id="filterCountLabel">Haz clic en cualquier grupo para ver sus commits</span>
+        </div>
+
+        <div
+          tabindex="0"
+          role="region"
+          aria-labelledby="leaderboardCaption"
+          class="table-wrapper"
+        >
+          <table class="data-table leaderboard-table">
+            <caption id="leaderboardCaption">
+              Ranking comparativo de avance por grupo
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Pos.</th>
+                <th scope="col">Grupo / Repositorio</th>
+                <th scope="col">Avance a Meta</th>
+                <th scope="col">Commits</th>
+                <th scope="col">Últimos 7d</th>
+                <th scope="col">Autores</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Último Commit</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboardBody">
+              <tr>
+                <td colspan="8" class="empty-state">Cargando datos de grupos...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="groupDetailDialog" closedby="any" aria-labelledby="dialogGroupTitle">
+      <div class="dialog-header">
+        <div>
+          <h2 id="dialogGroupTitle">Detalle del grupo</h2>
+          <span class="group-sub" id="dialogGroupRepo"></span>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="btn-sm" aria-label="Cerrar ventana">Cerrar</button>
+        </form>
+      </div>
+      <div class="dialog-body" id="dialogGroupBody">
+        <p class="empty-state">Cargando historial de commits...</p>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script nonce="{{CSP_NONCE}}" src="/vendor/chart.js/chart.umd.js"></script>
+    <script nonce="{{CSP_NONCE}}" src="/js/common.js"></script>
+    <script nonce="{{CSP_NONCE}}" src="/js/dashboard.js"></script>
+  </body>
+</html>

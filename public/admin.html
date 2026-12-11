@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Panel Docente — Seguimiento de Proyectos</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">AD</div>
+          <div>
+            <h1>Módulo de Administración Docente</h1>
+            <small id="adminIdentityLabel">Acceso restringido al profesor</small>
+          </div>
+        </div>
+        <nav class="topbar-actions" aria-label="Acciones de administración">
+          <a href="/" class="btn">Ver Dashboard Público</a>
+          <button type="button" id="logoutBtn" class="btn-danger hidden">Cerrar sesión</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Login View -->
+      <section id="loginSection" class="login-shell card">
+        <h2>Acceso Exclusivo del Docente</h2>
+        <p class="group-sub">
+          Ingresa tus credenciales de administrador configuradas en el servidor para gestionar repositorios y sincronizaciones.
+        </p>
+        <div id="loginError" class="alert-banner alert-error hidden" role="alert"></div>
+        <form id="loginForm">
+          <div class="form-field">
+            <label for="loginEmail">Correo del docente</label>
+            <input
+              type="email"
+              id="loginEmail"
+              name="email"
+              required
+              autocomplete="username"
+              placeholder="profesor@universidad.edu"
+            />
+          </div>
+          <div class="form-field">
+            <label for="loginPassword">Contraseña</label>
+            <input
+              type="password"
+              id="loginPassword"
+              name="password"
+              required
+              autocomplete="current-password"
+              placeholder="••••••••"
+            />
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="loginSubmitBtn" class="btn-primary">Ingresar al Panel</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Authenticated Admin Dashboard -->
+      <section id="adminSection" class="hidden">
+        <div id="githubStatusBanner" class="alert-banner hidden"></div>
+        <div id="inactiveAlertBanner" class="alert-banner hidden"></div>
+
+        <article class="card">
+          <div class="toolbar">
+            <h2>Registrar repositorio de estudiantes</h2>
+            <div class="actions-inline">
+              <button type="button" id="openDiscoverBtn">Descubrir mis repos de colaborador</button>
+              <button type="button" id="openBulkBtn">Carga masiva (URLs)</button>
+              <button type="button" id="syncAllBtn" class="btn-primary">Sincronizar todos</button>
+              <a href="/api/admin/export.csv" class="btn">Exportar CSV</a>
+            </div>
+          </div>
+
+          <form id="addGroupForm">
+            <div class="form-grid">
+              <div>
+                <label for="repoUrlInput">URL del repositorio GitHub *</label>
+                <input
+                  type="text"
+                  id="repoUrlInput"
+                  required
+                  placeholder="https://github.com/estudiante/proyecto-final"
+                />
+              </div>
+              <div>
+                <label for="groupNameInput">Nombre del grupo *</label>
+                <input
+                  type="text"
+                  id="groupNameInput"
+                  required
+                  placeholder="Ej. Grupo 1 — App Reservas"
+                />
+              </div>
+              <div>
+                <label for="courseInput">Curso / Paralelo</label>
+                <input
+                  type="text"
+                  id="courseInput"
+                  placeholder="Ej. Programación Móvil 2026"
+                />
+              </div>
+              <div>
+                <label for="targetCommitsInput">Meta de commits</label>
+                <input
+                  type="number"
+                  id="targetCommitsInput"
+                  min="1"
+                  max="10000"
+                  value="30"
+                />
+              </div>
+            </div>
+            <div class="form-grid section-gap">
+              <div>
+                <label for="membersInput">Integrantes (separados por coma, opcional)</label>
+                <input
+                  type="text"
+                  id="membersInput"
+                  placeholder="Ana López, Carlos Pérez, María Ruiz"
+                />
+              </div>
+              <div class="form-actions">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="visibleCheckbox" checked />
+                  Visible para estudiantes en el ranking
+                </label>
+              </div>
+            </div>
+            <div class="form-actions section-gap">
+              <button type="submit" id="addGroupBtn" class="btn-primary">
+                Agregar y sincronizar repositorio
+              </button>
+            </div>
+          </form>
+        </article>
+
+        <section class="section-gap">
+          <div
+            tabindex="0"
+            role="region"
+            aria-labelledby="adminTableCaption"
+            class="table-wrapper"
+          >
+            <table class="data-table admin-table">
+              <caption id="adminTableCaption">Repositorios en seguimiento</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Grupo</th>
+                  <th scope="col">Repositorio</th>
+                  <th scope="col">Curso</th>
+                  <th scope="col">Commits (7d / Total)</th>
+                  <th scope="col">Estado / Sync</th>
+                  <th scope="col">Visibilidad</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="adminGroupsBody">
+                <tr>
+                  <td colspan="7" class="empty-state">Cargando repositorios...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Bulk Import Dialog -->
+    <dialog id="bulkDialog" closedby="any" aria-labelledby="bulkDialogTitle">
+      <div class="dialog-header">
+        <h2 id="bulkDialogTitle">Carga masiva de repositorios</h2>
+        <form method="dialog">
+          <button type="submit" class="btn-sm">Cerrar</button>
+        </form>
+      </div>
+      <div class="dialog-body">
+        <p class="group-sub">
+          Pega una URL de GitHub por línea. Opcionalmente indica el nombre del grupo separado con <code>|</code>:
+          <code>Grupo Alfa | https://github.com/usuario/repo</code>
+        </p>
+        <form id="bulkImportForm">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="bulkCourseInput">Curso para estos grupos</label>
+              <input type="text" id="bulkCourseInput" placeholder="Ej. Ingeniería Web 2026" />
+            </div>
+            <div class="form-field">
+              <label for="bulkTargetInput">Meta de commits</label>
+              <input type="number" id="bulkTargetInput" min="1" value="30" />
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="bulkLinesInput">Lista de repositorios</label>
+            <textarea
+              id="bulkLinesInput"
+              rows="7"
+              required
+              placeholder="Grupo 1 | https://github.com/est1/app-ventas&#10;Grupo 2 | https://github.com/est2/app-salud"
+            ></textarea>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="bulkSubmitBtn" class="btn-primary">Importar y sincronizar</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- Discover Collaborator Repos Dialog -->
+    <dialog id="discoverDialog" closedby="any" aria-labelledby="discoverDialogTitle">
+      <div class="dialog-header">
+        <h2 id="discoverDialogTitle">Repositorios donde eres colaborador en GitHub</h2>
+        <form method="dialog">
+          <button type="submit" class="btn-sm">Cerrar</button>
+        </form>
+      </div>
+      <div class="dialog-body">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="discoverCourseInput">Curso por defecto al agregar</label>
+            <input type="text" id="discoverCourseInput" placeholder="Ej. Proyecto Integrador 2026" />
+          </div>
+          <div class="form-field">
+            <label for="discoverFilterInput">Filtrar por nombre</label>
+            <input type="search" id="discoverFilterInput" placeholder="Buscar repositorio..." />
+          </div>
+        </div>
+        <div id="discoverContainer" class="discover-list">
+          <p class="empty-state">Consultando repositorios en GitHub...</p>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Edit Group Dialog -->
+    <dialog id="editGroupDialog" closedby="any" aria-labelledby="editDialogTitle">
+      <div class="dialog-header">
+        <h2 id="editDialogTitle">Editar configuración del grupo</h2>
+        <form method="dialog">
+          <button type="submit" class="btn-sm">Cerrar</button>
+        </form>
+      </div>
+      <div class="dialog-body">
+        <form id="editGroupForm">
+          <input type="hidden" id="editGroupId" />
+          <div class="form-field">
+            <label for="editGroupName">Nombre del grupo</label>
+            <input type="text" id="editGroupName" required />
+          </div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="editGroupCourse">Curso</label>
+              <input type="text" id="editGroupCourse" />
+            </div>
+            <div class="form-field">
+              <label for="editGroupTarget">Meta de commits</label>
+              <input type="number" id="editGroupTarget" min="1" required />
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="editGroupMembers">Integrantes (separados por coma)</label>
+            <input type="text" id="editGroupMembers" />
+          </div>
+          <div class="form-field">
+            <label class="checkbox-row">
+              <input type="checkbox" id="editGroupVisible" />
+              Visible en el dashboard público para estudiantes
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">Guardar cambios</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script nonce="{{CSP_NONCE}}" src="/js/common.js"></script>
+    <script nonce="{{CSP_NONCE}}" src="/js/admin.js"></script>
+  </body>
+</html>
