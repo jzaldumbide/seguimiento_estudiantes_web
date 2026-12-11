@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <script nonce="{{CSP_NONCE}}">
+      try {
+        const s = localStorage.getItem('color-scheme');
+        if (s === 'light' || s === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch {}
+    </script>
     <title>Seguimiento de Proyectos Estudiantiles</title>
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
@@ -11,14 +19,37 @@
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
-          <div class="brand-mark" aria-hidden="true">GT</div>
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="18" r="3"></circle>
+              <circle cx="6" cy="6" r="3"></circle>
+              <path d="M6 21V9a9 9 0 0 0 9 9"></path>
+            </svg>
+          </div>
           <div>
             <h1 id="siteTitle">Seguimiento de Proyectos Estudiantiles</h1>
-            <small id="lastUpdatedLabel">Comparativa de avances y commits en tiempo real</small>
+            <div class="brand-meta">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="lastUpdatedLabel">Comparativa de avances y commits en tiempo real</span>
+            </div>
           </div>
         </div>
         <nav class="topbar-actions" aria-label="Navegación principal">
-          <button type="button" id="refreshBtn">Actualizar vista</button>
+          <button type="button" id="themeToggleBtn" class="theme-toggle" title="Cambiar tema claro/oscuro">
+            <span class="icon-sun" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+            </span>
+            <span class="icon-moon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+              </svg>
+            </span>
+            <span class="sr-only">Alternar tema claro y oscuro</span>
+          </button>
+          <button type="button" id="refreshBtn">Actualizar</button>
           <a href="/admin" class="btn btn-primary">Panel Docente</a>
         </nav>
       </div>
@@ -26,39 +57,97 @@
 
     <main class="container">
       <section class="kpi-grid" aria-label="Resumen general de la clase">
-        <article class="card">
-          <div class="kpi-label">Grupos en seguimiento</div>
+        <article class="card kpi-card">
+          <div class="kpi-top">
+            <div class="kpi-label">Grupos activos</div>
+            <div class="kpi-icon kpi-icon-indigo" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+            </div>
+          </div>
           <div class="kpi-value" id="kpiGroups">0</div>
           <div class="kpi-sub" id="kpiActiveSub">0 activos recientemente</div>
         </article>
-        <article class="card">
-          <div class="kpi-label">Total de commits</div>
+
+        <article class="card kpi-card">
+          <div class="kpi-top">
+            <div class="kpi-label">Total de commits</div>
+            <div class="kpi-icon kpi-icon-blue" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <line x1="3" y1="12" x2="9" y2="12"></line>
+                <line x1="15" y1="12" x2="21" y2="12"></line>
+              </svg>
+            </div>
+          </div>
           <div class="kpi-value" id="kpiTotalCommits">0</div>
           <div class="kpi-sub" id="kpiAvgCommits">Promedio: 0 por grupo</div>
         </article>
-        <article class="card">
-          <div class="kpi-label">Commits últimos 7 días</div>
+
+        <article class="card kpi-card">
+          <div class="kpi-top">
+            <div class="kpi-label">Ritmo (7 días)</div>
+            <div class="kpi-icon kpi-icon-emerald" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+                <polyline points="16 7 22 7 22 13"></polyline>
+              </svg>
+            </div>
+          </div>
           <div class="kpi-value" id="kpiWeekCommits">0</div>
-          <div class="kpi-sub">Ritmo semanal de toda la clase</div>
+          <div class="kpi-sub">Commits de toda la clase esta semana</div>
         </article>
-        <article class="card">
-          <div class="kpi-label">Avance promedio a meta</div>
+
+        <article class="card kpi-card">
+          <div class="kpi-top">
+            <div class="kpi-label">Avance a meta</div>
+            <div class="kpi-icon kpi-icon-violet" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <circle cx="12" cy="12" r="6"></circle>
+                <circle cx="12" cy="12" r="2"></circle>
+              </svg>
+            </div>
+          </div>
           <div class="kpi-value" id="kpiAvgProgress">0%</div>
           <div class="kpi-sub" id="kpiInactiveSub">0 grupos sin actividad &gt;7d</div>
         </article>
       </section>
 
+      <!-- Top 3 Visual Podium -->
+      <section id="podiumSection" class="podium-section hidden" aria-label="Podio de grupos líderes">
+        <div class="section-header">
+          <h2>Podio de avance</h2>
+          <span class="group-sub">Top 3 según índice comparativo (meta, volumen, ritmo y constancia)</span>
+        </div>
+        <div id="podiumGrid" class="podium-grid"></div>
+      </section>
+
       <section class="charts-grid" aria-label="Gráficas comparativas de progreso">
         <article class="card chart-card">
-          <h2>Comparativa de commits por grupo</h2>
+          <div class="chart-card-head">
+            <h2>Comparativa de commits por grupo</h2>
+            <span class="group-sub">Total acumulado vs. últimos 7 días</span>
+          </div>
           <div class="chart-box">
             <canvas id="commitsBarChart" aria-label="Gráfica de barras comparando commits totales y semanales por grupo"></canvas>
           </div>
         </article>
+
         <article class="card chart-card">
-          <h2>Evolución semanal (últimas 8 semanas)</h2>
+          <div class="chart-card-head">
+            <h2 id="trendChartTitle">Evolución diaria (últimos 14 días)</h2>
+            <div class="segmented" role="group" aria-label="Rango de evolución">
+              <button type="button" id="range14dBtn" class="active">14 días</button>
+              <button type="button" id="range8wBtn">8 semanas</button>
+            </div>
+          </div>
           <div class="chart-box">
-            <canvas id="weeklyLineChart" aria-label="Gráfica de líneas comparando commits semanales entre grupos"></canvas>
+            <canvas id="weeklyLineChart" aria-label="Gráfica de líneas comparando ritmo de commits entre grupos"></canvas>
           </div>
         </article>
       </section>
@@ -69,7 +158,7 @@
             <input
               type="search"
               id="searchInput"
-              placeholder="Buscar grupo, repositorio o integrante..."
+              placeholder="Buscar por grupo, repositorio o integrante..."
               aria-label="Buscar grupo o repositorio"
             />
             <select id="courseFilter" aria-label="Filtrar por curso">
@@ -117,9 +206,7 @@
           <h2 id="dialogGroupTitle">Detalle del grupo</h2>
           <span class="group-sub" id="dialogGroupRepo"></span>
         </div>
-        <form method="dialog">
-          <button type="submit" class="btn-sm" aria-label="Cerrar ventana">Cerrar</button>
-        </form>
+        <button type="button" id="closeGroupDialogBtn" class="btn-sm" aria-label="Cerrar ventana">Cerrar</button>
       </div>
       <div class="dialog-body" id="dialogGroupBody">
         <p class="empty-state">Cargando historial de commits...</p>

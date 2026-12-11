@@ -2,7 +2,10 @@
   const {
     el,
     clearChildren,
+    initThemeToggle,
+    getResolvedTheme,
     setupDialogLightDismiss,
+    closeDialogAnimated,
     showToast,
     formatRelativeTime,
     formatFullDate,
@@ -15,26 +18,31 @@
     data: null,
     selectedCourse: '',
     searchQuery: '',
+    trendRange: '14d', // '14d' | '8w'
     barChart: null,
     lineChart: null,
   };
 
   const CHART_PALETTE = [
-    '#3b82f6',
+    '#6366f1',
     '#10b981',
     '#f59e0b',
     '#ec4899',
+    '#0ea5e9',
     '#8b5cf6',
-    '#06b6d4',
     '#f97316',
-    '#84cc16',
+    '#14b8a6',
   ];
+
+  initThemeToggle();
 
   const dialog = document.getElementById('groupDetailDialog');
   setupDialogLightDismiss(dialog);
+  document
+    .getElementById('closeGroupDialogBtn')
+    .addEventListener('click', () => closeDialogAnimated(dialog));
 
-  const colorSchemeMedia = window.matchMedia('(prefers-color-scheme: dark)');
-  colorSchemeMedia.addEventListener('change', () => {
+  window.addEventListener('app:themechange', () => {
     if (state.data) renderCharts(getFilteredGroups());
   });
 
@@ -90,7 +98,8 @@
     for (const course of courses) {
       select.appendChild(el('option', { value: course, textContent: course }));
     }
-    select.value = courses.includes(prev) ? prev : '';
+    const matching = courses.find((c) => c.toLowerCase() === prev.toLowerCase());
+    select.value = matching || '';
   }
 
   function renderKpis(summary) {
@@ -108,8 +117,87 @@
 
   function renderFilteredView() {
     const groups = getFilteredGroups();
+    renderPodium(groups);
     renderLeaderboard(groups);
     renderCharts(groups);
+  }
+
+  function renderPodium(groups) {
+    const section = document.getElementById('podiumSection');
+    const grid = document.getElementById('podiumGrid');
+    clearChildren(grid);
+
+    if (groups.length === 0) {
+      section.classList.add('hidden');
+      return;
+    }
+
+    section.classList.remove('hidden');
+    const top3 = groups.slice(0, 3);
+    const rankLabels = ['1.° Lugar', '2.° Lugar', '3.° Lugar'];
+
+    top3.forEach((g, idx) => {
+      const pos = idx + 1;
+      const card = el(
+        'article',
+        {
+          className: `podium-card podium-${pos}`,
+          tabindex: '0',
+          role: 'button',
+          'aria-label': `Ver detalle de ${g.name}`,
+          onClick: () => openGroupDetail(g.id),
+          onKeydown: (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openGroupDetail(g.id);
+            }
+          },
+        },
+        [
+          el('div', { className: 'podium-head' }, [
+            el('div', { className: 'podium-title-wrap' }, [
+              el('span', { className: 'podium-name', textContent: g.name }),
+              el('span', {
+                className: 'podium-repo',
+                textContent: `${g.owner}/${g.repo}`,
+              }),
+            ]),
+            el('span', {
+              className: `rank-badge rank-${pos}`,
+              textContent: rankLabels[idx],
+            }),
+          ]),
+          el('div', { className: 'podium-metrics' }, [
+            el('div', { className: 'podium-metric' }, [
+              el('span', { textContent: 'Commits' }),
+              el('strong', { textContent: String(g.totalCommits) }),
+            ]),
+            el('div', { className: 'podium-metric' }, [
+              el('span', { textContent: 'Últimos 7d' }),
+              el('strong', {
+                className: g.commitsLast7d > 0 ? 'velocity-positive' : '',
+                textContent: `+${g.commitsLast7d}`,
+              }),
+            ]),
+            el('div', { className: 'podium-metric' }, [
+              el('span', { textContent: 'Índice' }),
+              el('strong', { textContent: `${g.comparativeScore}` }),
+            ]),
+          ]),
+          el('div', { className: 'progress-meta' }, [
+            el('span', { textContent: `${g.goalProgressPct}% de meta (${g.totalCommits}/${g.targetCommits})` }),
+            el('span', { className: 'group-sub', textContent: formatRelativeTime(g.lastCommitAt) }),
+          ]),
+          el('progress', {
+            className: 'progress-bar',
+            max: '100',
+            value: String(g.goalProgressPct),
+            'aria-label': `Avance de ${g.name}: ${g.goalProgressPct}%`,
+          }),
+        ],
+      );
+      grid.appendChild(card);
+    });
   }
 
   function renderLeaderboard(groups) {
@@ -175,7 +263,10 @@
           ]),
           el('td', {}, [progressWrap]),
           el('td', { className: 'numeric', textContent: `${g.totalCommits} / ${g.targetCommits}` }),
-          el('td', { className: 'numeric', textContent: `+${g.commitsLast7d}` }),
+          el('td', {
+            className: g.commitsLast7d > 0 ? 'numeric velocity-positive' : 'numeric',
+            textContent: `+${g.commitsLast7d}`,
+          }),
           el('td', { className: 'numeric', textContent: String(g.contributorsCount) }),
           el('td', {}, [
             el('span', {
@@ -191,14 +282,25 @@
     }
   }
 
+  function hexToRgba(hex, alpha) {
+    const clean = hex.replace('#', '');
+    const r = Number.parseInt(clean.slice(0, 2), 16);
+    const g = Number.parseInt(clean.slice(2, 4), 16);
+    const b = Number.parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
   function renderCharts(groups) {
     if (typeof window.Chart === 'undefined') return;
 
-    const isDark = colorSchemeMedia.matches;
-    const textColor = isDark ? '#cbd5e1' : '#334155';
-    const gridColor = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.08)';
+    const isDark = getResolvedTheme() === 'dark';
+    const textColor = isDark ? '#cbd5e1' : '#475569';
+    const gridColor = isDark
+      ? 'rgba(148, 163, 184, 0.14)'
+      : 'rgba(15, 23, 42, 0.07)';
+    const tooltipBg = isDark ? '#0f172a' : '#0f172a';
 
-    // 1. Bar chart: Total commits vs Last 7d commits per group
+    // 1. Refined Bar Chart
     const barCanvas = document.getElementById('commitsBarChart');
     if (state.barChart) state.barChart.destroy();
     const topGroups = groups.slice(0, 12);
@@ -211,58 +313,126 @@
           {
             label: 'Total commits',
             data: topGroups.map((g) => g.totalCommits),
-            backgroundColor: '#3b82f6',
-            borderRadius: 6,
+            backgroundColor: isDark ? '#818cf8' : '#4f46e5',
+            borderRadius: 8,
+            maxBarThickness: 30,
+            barPercentage: 0.72,
+            categoryPercentage: 0.62,
           },
           {
             label: 'Últimos 7 días',
             data: topGroups.map((g) => g.commitsLast7d),
-            backgroundColor: '#10b981',
-            borderRadius: 6,
+            backgroundColor: isDark ? '#34d399' : '#10b981',
+            borderRadius: 8,
+            maxBarThickness: 30,
+            barPercentage: 0.72,
+            categoryPercentage: 0.62,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { labels: { color: textColor } },
+          legend: {
+            position: 'top',
+            align: 'end',
+            labels: {
+              color: textColor,
+              usePointStyle: true,
+              pointStyle: 'circle',
+              boxWidth: 8,
+              padding: 14,
+            },
+          },
+          tooltip: {
+            backgroundColor: tooltipBg,
+            padding: 10,
+            cornerRadius: 10,
+          },
         },
         scales: {
-          x: { ticks: { color: textColor }, grid: { color: gridColor } },
-          y: { beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } },
+          x: {
+            ticks: { color: textColor },
+            grid: { display: false },
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: textColor, precision: 0 },
+            grid: { color: gridColor },
+            border: { display: false },
+          },
         },
       },
     });
 
-    // 2. Weekly trend line chart across top 8 groups
+    // 2. Switchable Trend Chart (14 days daily vs 8 weeks weekly)
     const lineCanvas = document.getElementById('weeklyLineChart');
     if (state.lineChart) state.lineChart.destroy();
     const lineGroups = groups.slice(0, 8);
+    const isDaily = state.trendRange === '14d';
+
+    document.getElementById('trendChartTitle').textContent = isDaily
+      ? 'Evolución diaria (últimos 14 días)'
+      : 'Evolución semanal (últimas 8 semanas)';
+
+    const labels = isDaily
+      ? state.data?.dayLabels || []
+      : state.data?.weekLabels || [];
 
     state.lineChart = new window.Chart(lineCanvas, {
       type: 'line',
       data: {
-        labels: state.data?.weekLabels || [],
-        datasets: lineGroups.map((g, i) => ({
-          label: g.name,
-          data: g.weeklyCounts || [],
-          borderColor: CHART_PALETTE[i % CHART_PALETTE.length],
-          backgroundColor: CHART_PALETTE[i % CHART_PALETTE.length],
-          tension: 0.3,
-          borderWidth: 2.2,
-          pointRadius: 3,
-        })),
+        labels,
+        datasets: lineGroups.map((g, i) => {
+          const color = CHART_PALETTE[i % CHART_PALETTE.length];
+          return {
+            label: g.name,
+            data: isDaily ? g.dailyCounts || [] : g.weeklyCounts || [],
+            borderColor: color,
+            backgroundColor: hexToRgba(color, isDark ? 0.14 : 0.09),
+            fill: true,
+            tension: 0.35,
+            borderWidth: 2.3,
+            pointRadius: 3,
+            pointHoverRadius: 6,
+          };
+        }),
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { labels: { color: textColor } },
+          legend: {
+            position: 'top',
+            align: 'end',
+            labels: {
+              color: textColor,
+              usePointStyle: true,
+              pointStyle: 'circle',
+              boxWidth: 8,
+              padding: 12,
+            },
+          },
+          tooltip: {
+            backgroundColor: tooltipBg,
+            padding: 10,
+            cornerRadius: 10,
+          },
         },
         scales: {
-          x: { ticks: { color: textColor }, grid: { color: gridColor } },
-          y: { beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } },
+          x: {
+            ticks: { color: textColor, maxRotation: 0, autoSkipPadding: 10 },
+            grid: { display: false },
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: textColor, precision: 0 },
+            grid: { color: gridColor },
+            border: { display: false },
+          },
         },
       },
     });
@@ -276,7 +446,12 @@
     titleEl.textContent = 'Cargando grupo...';
     repoEl.textContent = '';
     clearChildren(bodyEl);
-    bodyEl.appendChild(el('p', { className: 'empty-state', textContent: 'Consultando commits y métricas...' }));
+    bodyEl.appendChild(
+      el('p', {
+        className: 'empty-state',
+        textContent: 'Consultando commits y métricas...',
+      }),
+    );
     dialog.showModal();
 
     try {
@@ -299,7 +474,6 @@
 
       clearChildren(bodyEl);
 
-      // Summary mini stats
       bodyEl.appendChild(
         el('div', { className: 'detail-stats' }, [
           el('div', { className: 'mini-stat' }, [
@@ -308,7 +482,10 @@
           ]),
           el('div', { className: 'mini-stat' }, [
             el('span', { textContent: 'Últimos 7 días' }),
-            el('strong', { textContent: `+${detail.commitsLast7d}` }),
+            el('strong', {
+              className: detail.commitsLast7d > 0 ? 'velocity-positive' : '',
+              textContent: `+${detail.commitsLast7d}`,
+            }),
           ]),
           el('div', { className: 'mini-stat' }, [
             el('span', { textContent: 'Días activos (30d)' }),
@@ -336,7 +513,7 @@
             { className: 'lang-chips' },
             detail.topLanguages.map((lang) =>
               el('span', {
-                className: 'pill pill-neutral',
+                className: 'pill pill-brand',
                 textContent: `${lang.name} ${lang.pct}%`,
               }),
             ),
@@ -344,7 +521,6 @@
         );
       }
 
-      // Contributors breakdown
       bodyEl.appendChild(
         el('h3', {
           className: 'section-gap',
@@ -393,7 +569,6 @@
         bodyEl.appendChild(contribList);
       }
 
-      // Recent commits list
       bodyEl.appendChild(
         el('h3', {
           className: 'section-gap',
@@ -459,6 +634,21 @@
   document.getElementById('searchInput').addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
     renderFilteredView();
+  });
+
+  const range14dBtn = document.getElementById('range14dBtn');
+  const range8wBtn = document.getElementById('range8wBtn');
+  range14dBtn.addEventListener('click', () => {
+    state.trendRange = '14d';
+    range14dBtn.classList.add('active');
+    range8wBtn.classList.remove('active');
+    if (state.data) renderCharts(getFilteredGroups());
+  });
+  range8wBtn.addEventListener('click', () => {
+    state.trendRange = '8w';
+    range8wBtn.classList.add('active');
+    range14dBtn.classList.remove('active');
+    if (state.data) renderCharts(getFilteredGroups());
   });
 
   loadDashboard();

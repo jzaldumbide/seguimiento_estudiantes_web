@@ -2,13 +2,17 @@
   const {
     el,
     clearChildren,
+    initThemeToggle,
     setupDialogLightDismiss,
+    closeDialogAnimated,
     showToast,
     formatRelativeTime,
     statusPillClass,
     safeExternalUrl,
     apiJson,
   } = window.AppCommon;
+
+  initThemeToggle();
 
   const loginSection = document.getElementById('loginSection');
   const adminSection = document.getElementById('adminSection');
@@ -22,6 +26,13 @@
   setupDialogLightDismiss(bulkDialog);
   setupDialogLightDismiss(discoverDialog);
   setupDialogLightDismiss(editDialog);
+
+  document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.getAttribute('data-close-dialog'));
+      closeDialogAnimated(target);
+    });
+  });
 
   let cachedGroups = [];
   let cachedDiscoveredRepos = [];
@@ -63,8 +74,9 @@
     const banner = document.getElementById('githubStatusBanner');
     try {
       const status = await apiJson('/api/admin/github/status');
-      banner.classList.remove('hidden', 'alert-error');
+      banner.classList.remove('hidden', 'alert-error', 'alert-success');
       if (status.configured && status.login) {
+        banner.classList.add('alert-success');
         banner.textContent =
           `GitHub conectado como @${status.login} • Cuota disponible: ${status.remaining ?? '?'}/${status.limit ?? 5000} req/h (acceso a repos privados de colaborador habilitado).`;
       } else if (status.error) {
@@ -455,7 +467,7 @@
           targetCommits: Number(document.getElementById('bulkTargetInput').value) || 30,
         }),
       });
-      bulkDialog.close();
+      await closeDialogAnimated(bulkDialog);
       e.target.reset();
       document.getElementById('bulkTargetInput').value = '30';
       showToast(
@@ -514,7 +526,7 @@
           visible: document.getElementById('editGroupVisible').checked,
         }),
       });
-      editDialog.close();
+      await closeDialogAnimated(editDialog);
       showToast('Cambios guardados.');
       await loadAdminGroups();
     } catch (err) {

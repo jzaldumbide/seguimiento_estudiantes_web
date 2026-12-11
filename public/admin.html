@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <script nonce="{{CSP_NONCE}}">
+      try {
+        const s = localStorage.getItem('color-scheme');
+        if (s === 'light' || s === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch {}
+    </script>
     <title>Panel Docente — Seguimiento de Proyectos</title>
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
@@ -11,13 +19,33 @@
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
-          <div class="brand-mark" aria-hidden="true">AD</div>
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path>
+            </svg>
+          </div>
           <div>
             <h1>Módulo de Administración Docente</h1>
-            <small id="adminIdentityLabel">Acceso restringido al profesor</small>
+            <div class="brand-meta">
+              <span id="adminIdentityLabel">Acceso restringido al profesor</span>
+            </div>
           </div>
         </div>
         <nav class="topbar-actions" aria-label="Acciones de administración">
+          <button type="button" id="themeToggleBtn" class="theme-toggle" title="Cambiar tema claro/oscuro">
+            <span class="icon-sun" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+            </span>
+            <span class="icon-moon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+              </svg>
+            </span>
+            <span class="sr-only">Alternar tema claro y oscuro</span>
+          </button>
           <a href="/" class="btn">Ver Dashboard Público</a>
           <button type="button" id="logoutBtn" class="btn-danger hidden">Cerrar sesión</button>
         </nav>
@@ -70,7 +98,7 @@
           <div class="toolbar">
             <h2>Registrar repositorio de estudiantes</h2>
             <div class="actions-inline">
-              <button type="button" id="openDiscoverBtn">Descubrir mis repos de colaborador</button>
+              <button type="button" id="openDiscoverBtn">Descubrir repos de colaborador</button>
               <button type="button" id="openBulkBtn">Carga masiva (URLs)</button>
               <button type="button" id="syncAllBtn" class="btn-primary">Sincronizar todos</button>
               <a href="/api/admin/export.csv" class="btn">Exportar CSV</a>
@@ -102,7 +130,7 @@
                 <input
                   type="text"
                   id="courseInput"
-                  placeholder="Ej. Programación Móvil 2026"
+                  placeholder="Ej. 2026B"
                 />
               </div>
               <div>
@@ -175,9 +203,7 @@
     <dialog id="bulkDialog" closedby="any" aria-labelledby="bulkDialogTitle">
       <div class="dialog-header">
         <h2 id="bulkDialogTitle">Carga masiva de repositorios</h2>
-        <form method="dialog">
-          <button type="submit" class="btn-sm">Cerrar</button>
-        </form>
+        <button type="button" data-close-dialog="bulkDialog" class="btn-sm">Cerrar</button>
       </div>
       <div class="dialog-body">
         <p class="group-sub">
@@ -188,7 +214,7 @@
           <div class="form-grid">
             <div class="form-field">
               <label for="bulkCourseInput">Curso para estos grupos</label>
-              <input type="text" id="bulkCourseInput" placeholder="Ej. Ingeniería Web 2026" />
+              <input type="text" id="bulkCourseInput" placeholder="Ej. 2026B" />
             </div>
             <div class="form-field">
               <label for="bulkTargetInput">Meta de commits</label>
@@ -215,15 +241,13 @@
     <dialog id="discoverDialog" closedby="any" aria-labelledby="discoverDialogTitle">
       <div class="dialog-header">
         <h2 id="discoverDialogTitle">Repositorios donde eres colaborador en GitHub</h2>
-        <form method="dialog">
-          <button type="submit" class="btn-sm">Cerrar</button>
-        </form>
+        <button type="button" data-close-dialog="discoverDialog" class="btn-sm">Cerrar</button>
       </div>
       <div class="dialog-body">
         <div class="form-grid">
           <div class="form-field">
             <label for="discoverCourseInput">Curso por defecto al agregar</label>
-            <input type="text" id="discoverCourseInput" placeholder="Ej. Proyecto Integrador 2026" />
+            <input type="text" id="discoverCourseInput" placeholder="Ej. 2026B" />
           </div>
           <div class="form-field">
             <label for="discoverFilterInput">Filtrar por nombre</label>
@@ -240,9 +264,7 @@
     <dialog id="editGroupDialog" closedby="any" aria-labelledby="editDialogTitle">
       <div class="dialog-header">
         <h2 id="editDialogTitle">Editar configuración del grupo</h2>
-        <form method="dialog">
-          <button type="submit" class="btn-sm">Cerrar</button>
-        </form>
+        <button type="button" data-close-dialog="editGroupDialog" class="btn-sm">Cerrar</button>
       </div>
       <div class="dialog-body">
         <form id="editGroupForm">

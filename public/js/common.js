@@ -1,5 +1,6 @@
 /**
- * Safe DOM builders, dialog light-dismiss fallback, formatting utilities, and toast notifications.
+ * Safe DOM builders, theme toggle (Modern Web Guidance), animated top-layer dialogs,
+ * formatting utilities, and toast notifications.
  * Uses document.createElement + textContent exclusively (never innerHTML with untrusted data).
  */
 
@@ -14,9 +15,9 @@ window.AppCommon = (() => {
         node.textContent = String(value);
       } else if (key.startsWith('on') && typeof value === 'function') {
         node.addEventListener(key.slice(2).toLowerCase(), value);
-      } else if (key === 'value' && ('value' in node)) {
+      } else if (key === 'value' && 'value' in node) {
         node.value = value;
-      } else if (key === 'checked' && ('checked' in node)) {
+      } else if (key === 'checked' && 'checked' in node) {
         node.checked = Boolean(value);
       } else {
         node.setAttribute(key, String(value));
@@ -38,21 +39,123 @@ window.AppCommon = (() => {
     }
   }
 
-  // Mandatory Safari fallback for <dialog closedby="any">
-  function setupDialogLightDismiss(dialog) {
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
-    dialog.addEventListener('click', (event) => {
-      if (event.target !== dialog) return;
-      const rect = dialog.getBoundingClientRect();
-      const inside =
-        rect.top <= event.clientY &&
-        event.clientY <= rect.top + rect.height &&
-        rect.left <= event.clientX &&
-        event.clientX <= rect.left + rect.width;
-      if (!inside) {
-        dialog.close();
+  // --- Theme toggle following Modern Web Guidance (dark-mode-toggle) ---
+  const prefersDarkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function getMetaSchemeEl() {
+    return document.querySelector('meta[name="color-scheme"]');
+  }
+
+  function getResolvedTheme() {
+    const meta = getMetaSchemeEl()?.content;
+    if (meta === 'dark' || meta === 'light') return meta;
+    return prefersDarkMedia.matches ? 'dark' : 'light';
+  }
+
+  function applyStoredScheme(stored) {
+    const meta = getMetaSchemeEl();
+    if (!meta) return;
+    meta.content = stored === 'light' || stored === 'dark' ? stored : 'light dark';
+    window.dispatchEvent(new CustomEvent('app:themechange', { detail: getResolvedTheme() }));
+  }
+
+  function initThemeToggle(buttonId = 'themeToggleBtn') {
+    const btn = document.getElementById(buttonId);
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const currentRendered = getResolvedTheme();
+        const target = currentRendered === 'dark' ? 'light' : 'dark';
+        const systemScheme = prefersDarkMedia.matches ? 'dark' : 'light';
+
+        try {
+          if (target === systemScheme) {
+            localStorage.removeItem('color-scheme');
+            applyStoredScheme(null);
+          } else {
+            localStorage.setItem('color-scheme', target);
+            applyStoredScheme(target);
+          }
+        } catch {
+          applyStoredScheme(target);
+        }
+      });
+    }
+
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'color-scheme') {
+        applyStoredScheme(event.newValue);
       }
     });
+
+    prefersDarkMedia.addEventListener('change', () => {
+      window.dispatchEvent(new CustomEvent('app:themechange', { detail: getResolvedTheme() }));
+    });
+  }
+
+  // --- Animated top-layer <dialog> close + light-dismiss fallback ---
+  let supportsDisplayTransition;
+  function canTransitionDisplay() {
+    if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+    if (
+      !window.CSS?.supports?.('transition-behavior', 'allow-discrete') ||
+      !document.body
+    ) {
+      return false;
+    }
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'transition: display 1s allow-discrete !important; display: block;';
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = 'none';
+    supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+    probe.remove();
+    return supportsDisplayTransition;
+  }
+
+  function supportsTopLayerExit() {
+    return window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay();
+  }
+
+  async function closeDialogAnimated(dialog) {
+    if (!dialog || !dialog.open) return;
+    if (!supportsTopLayerExit()) {
+      dialog.setAttribute('data-closing', '');
+      const animations = dialog.getAnimations({ subtree: true });
+      if (animations.length > 0) {
+        await Promise.race([
+          Promise.allSettled(animations.map((a) => a.finished)),
+          new Promise((r) => setTimeout(r, 400)),
+        ]);
+      }
+      if (!dialog.hasAttribute('data-closing')) return;
+      dialog.removeAttribute('data-closing');
+    }
+    dialog.close();
+  }
+
+  function setupDialogLightDismiss(dialog) {
+    if (!dialog) return;
+
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeDialogAnimated(dialog);
+    });
+
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      dialog.addEventListener('click', (event) => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        const inside =
+          rect.top <= event.clientY &&
+          event.clientY <= rect.top + rect.height &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.left + rect.width;
+        if (!inside) {
+          closeDialogAnimated(dialog);
+        }
+      });
+    }
   }
 
   let toastTimer = null;
@@ -137,7 +240,10 @@ window.AppCommon = (() => {
   return {
     el,
     clearChildren,
+    initThemeToggle,
+    getResolvedTheme,
     setupDialogLightDismiss,
+    closeDialogAnimated,
     showToast,
     formatRelativeTime,
     formatFullDate,

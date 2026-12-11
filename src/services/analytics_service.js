@@ -5,6 +5,7 @@
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKS_WINDOW = 8;
+const DAYS_WINDOW = 14;
 
 function getWeekStartUtc(date) {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -30,6 +31,39 @@ function buildWeekBuckets(now = new Date()) {
   return buckets;
 }
 
+function buildDayBuckets(now = new Date()) {
+  const todayUtc = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  const buckets = [];
+  for (let i = DAYS_WINDOW - 1; i >= 0; i--) {
+    const start = new Date(todayUtc.getTime() - i * DAY_MS);
+    const label = `${String(start.getUTCDate()).padStart(2, '0')}/${String(start.getUTCMonth() + 1).padStart(2, '0')}`;
+    buckets.push({
+      key: start.toISOString().slice(0, 10),
+      label,
+      startMs: start.getTime(),
+      endMs: start.getTime() + DAY_MS,
+    });
+  }
+  return buckets;
+}
+
+export function normalizeCourseList(groups) {
+  const map = new Map();
+  for (const g of groups) {
+    const raw = (g.course || 'General').trim() || 'General';
+    const key = raw.toLowerCase();
+    if (!map.has(key)) {
+      map.set(key, raw);
+    } else if (raw === raw.toUpperCase() && map.get(key) !== raw) {
+      // Prefer uppercase canonical form like "2026B" over "2026b"
+      map.set(key, raw);
+    }
+  }
+  return [...map.values()].sort((a, b) => a.localeCompare(b, 'es'));
+}
+
 export function computeGroupMetrics(group, now = new Date()) {
   const nowMs = now.getTime();
   const commits = Array.isArray(group.commits) ? group.commits : [];
@@ -42,6 +76,8 @@ export function computeGroupMetrics(group, now = new Date()) {
   const contributorMap = new Map();
   const weekBuckets = buildWeekBuckets(now);
   const weeklyCounts = new Array(weekBuckets.length).fill(0);
+  const dayBuckets = buildDayBuckets(now);
+  const dailyCounts = new Array(dayBuckets.length).fill(0);
 
   let latestCommitMs = null;
 
@@ -65,6 +101,13 @@ export function computeGroupMetrics(group, now = new Date()) {
     for (let i = 0; i < weekBuckets.length; i++) {
       if (ts >= weekBuckets[i].startMs && ts < weekBuckets[i].endMs) {
         weeklyCounts[i] += 1;
+        break;
+      }
+    }
+
+    for (let i = 0; i < dayBuckets.length; i++) {
+      if (ts >= dayBuckets[i].startMs && ts < dayBuckets[i].endMs) {
+        dailyCounts[i] += 1;
         break;
       }
     }
@@ -151,6 +194,7 @@ export function computeGroupMetrics(group, now = new Date()) {
     daysSinceLastCommit,
     topLanguages,
     weeklyCounts,
+    dailyCounts,
     lastSyncedAt: group.lastSyncedAt || null,
     syncError: group.syncError || null,
   };
@@ -158,6 +202,7 @@ export function computeGroupMetrics(group, now = new Date()) {
 
 export function buildDashboardAnalytics(groups, now = new Date()) {
   const weekBuckets = buildWeekBuckets(now);
+  const dayBuckets = buildDayBuckets(now);
   const enriched = groups.map((g) => computeGroupMetrics(g, now));
 
   const maxCommits = Math.max(1, ...enriched.map((g) => g.totalCommits));
@@ -206,7 +251,7 @@ export function buildDashboardAnalytics(groups, now = new Date()) {
         )
       : 0;
 
-  const courses = [...new Set(enriched.map((g) => g.course).filter(Boolean))].sort();
+  const courses = normalizeCourseList(enriched);
 
   return {
     generatedAt: now.toISOString(),
@@ -221,6 +266,7 @@ export function buildDashboardAnalytics(groups, now = new Date()) {
     },
     courses,
     weekLabels: weekBuckets.map((b) => b.label),
+    dayLabels: dayBuckets.map((b) => b.label),
     groups: enriched,
   };
 }

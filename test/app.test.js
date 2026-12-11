@@ -62,7 +62,7 @@ describe('analytics_service', () => {
       {
         id: 'g1',
         name: '=HYPERLINK("bad")',
-        course: 'Web',
+        course: '2026b',
         owner: 'est1',
         repo: 'repo1',
         repoUrl: 'https://github.com/est1/repo1',
@@ -82,7 +82,7 @@ describe('analytics_service', () => {
       {
         id: 'g2',
         name: 'Grupo Lider',
-        course: 'Web',
+        course: '2026B',
         owner: 'est2',
         repo: 'repo2',
         repoUrl: 'https://github.com/est2/repo2',
@@ -116,6 +116,9 @@ describe('analytics_service', () => {
     assert.equal(analytics.groups[0].commitsLast7d, 2);
     assert.equal(analytics.groups[1].rank, 2);
     assert.equal(analytics.groups[1].status, 'inactive');
+    assert.deepEqual(analytics.courses, ['2026B']);
+    assert.equal(analytics.dayLabels.length, 14);
+    assert.equal(analytics.groups[0].dailyCounts.length, 14);
 
     const csv = generateGroupsCsv(groups);
     assert.match(csv, /'=HYPERLINK/);

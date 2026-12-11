@@ -2,6 +2,7 @@ import express from 'express';
 import {
   buildDashboardAnalytics,
   computeGroupMetrics,
+  normalizeCourseList,
 } from '../services/analytics_service.js';
 
 export function createPublicRoutes({ store, config }) {
@@ -30,9 +31,7 @@ export function createPublicRoutes({ store, config }) {
         : allVisible;
 
       const analytics = buildDashboardAnalytics(filtered);
-      const allCourses = [
-        ...new Set(allVisible.map((g) => g.course || 'General')),
-      ].sort();
+      const allCourses = normalizeCourseList(allVisible);
 
       res.json({
         siteTitle: config.siteTitle,
